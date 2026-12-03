@@ -11,9 +11,13 @@
 			<entity id="3" name="sub_districts" fq-name="dld_nid.sub_districts">
 				<path name="dld_nid"/>
 			</entity>
+			<entity id="4" name="sub_district_postal_codes" fq-name="dld_nid.sub_district_postal_codes">
+				<path name="dld_nid"/>
+			</entity>
 		</data-source>
 	</entities>
 	<relations>
+		<relation name="sub_district_postal_codes_ibfk_1" fq-name="dld_nid.sub_district_postal_codes.sub_district_postal_codes_ibfk_1" type="fk" pk-ref="3" fk-ref="4"/>
 		<relation name="sub_districts_ibfk_1" fq-name="dld_nid.sub_districts.sub_districts_ibfk_1" type="fk" pk-ref="1" fk-ref="3"/>
 		<relation name="districts_ibfk_1" fq-name="dld_nid.districts.districts_ibfk_1" type="fk" pk-ref="2" fk-ref="1"/>
 	</relations>

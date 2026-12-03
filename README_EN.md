@@ -39,6 +39,7 @@ Data formats:
 [GitHub Pages Demo](https://dhanabhon.github.io/thailand-geodata/examples/postal-lookup/)
 
 - Select province, district, and sub-district to find the postal code
+- Supports sub-districts with multiple postal codes, showing area/moo/soi details (e.g., Khlong Kum `10240` / `10230`)
 - Copy to clipboard with one click
 - Mobile-responsive
 - Runs on GitHub Pages with no installation
@@ -84,21 +85,30 @@ The JSON structure is hierarchical:
 
 **SQL files**
 
-The SQL file creates and populates three tables:
+The SQL file creates and populates four tables:
 
-- `Provinces`
-- `Districts`
-- `Sub_Districts` (includes postal codes)
+- `provinces`
+- `districts`
+- `sub_districts` (includes the primary `POSTAL_CODE`)
+- `sub_district_postal_codes` (1:N mapping of all 7,525 postal code entries, covering 86 sub-districts with multiple postal codes per Thailand Post, with `IS_PRIMARY`, `DETAIL_THAI`, and `DETAIL_ENGLISH`)
 
 Key fields:
 - `PROVINCE_ID`, `CODE`, `PROVINCE_THAI`, `PROVINCE_ENGLISH`, `UPDATED_AT`, `CREATED_AT`
-- `DISTRICT_ID`, `PROVINCE_ID`, `CODE`, `DISTRICT_CODE`, `DISTRICT_THAI`, `PROVINCE_ENGLISH`, `UPDATED_AT`, `CREATED_AT`
+- `DISTRICT_ID`, `PROVINCE_ID`, `CODE`, `DISTRICT_CODE`, `DISTRICT_THAI`, `DISTRICT_ENGLISH`, `UPDATED_AT`, `CREATED_AT`
 - `SUB_DISTRICT_ID`, `DISTRICT_ID`, `CODE`, `SUB_DISTRICT_CODE`, `SUB_DISTRICT_THAI`, `SUB_DISTRICT_ENGLISH`, `LATITUDE`, `LONGITUDE`, `POSTAL_CODE`, `UPDATED_AT`, `CREATED_AT`
+- `POSTAL_CODE_ID`, `SUB_DISTRICT_ID`, `SUB_DISTRICT_CODE`, `POSTAL_CODE`, `IS_PRIMARY`, `DETAIL_THAI`, `DETAIL_ENGLISH`, `UPDATED_AT`, `CREATED_AT`
 
 The `CREATED_AT` and `UPDATED_AT` fields track when records were added or modified.
 
 ## ER Diagram
 ![ER Diagram](/er-diagram/er-diagram.png)
+
+## Data sources
+
+Postal code mappings and multi-postal-code sub-district exceptions (`sub_district_postal_codes`) are sourced from:
+
+- **Thailand Post Co., Ltd.** — *Nationwide Postal Codes by Locality* (Service System Division, May 2018): [Official Thailand Post PDF](https://file.thailandpost.com/upload/content/_5e856abf6c77a.pdf)
+- **Multi-postal-code sub-district audit reference**: cross-checked with [thailand-geography-data/thailand-geography-json](https://github.com/thailand-geography-data/thailand-geography-json) (`src/multi-postal-codes.json`)
 
 ## Contribution guidelines
 To contribute:

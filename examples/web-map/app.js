@@ -72,10 +72,11 @@ class ThailandMapApp {
             ? '../../'
             : 'https://raw.githubusercontent.com/dhanabhon/thailand-geodata/main/';
 
-        const [provinces, districts, subDistricts, geojson] = await Promise.all([
+        const [provinces, districts, subDistricts, postalCodes, geojson] = await Promise.all([
             this.fetchJson(`${baseUrl}json/provinces.json`),
             this.fetchJson(`${baseUrl}json/districts.json`),
             this.fetchJson(`${baseUrl}json/sub_districts.json`),
+            this.fetchJson(`${baseUrl}json/sub_district_postal_codes.json`).catch(() => ({ sub_district_postal_codes: [] })),
             this.fetchJson(GEOJSON_URL)
         ]);
 
@@ -83,6 +84,16 @@ class ThailandMapApp {
         this.data.districts = districts.districts || [];
         this.data.subDistricts = subDistricts.sub_districts || [];
         this.geojson = geojson;
+
+        this.postalCodesBySubDistrictId = new Map();
+        for (const entry of (postalCodes.sub_district_postal_codes || [])) {
+            let list = this.postalCodesBySubDistrictId.get(entry.SUB_DISTRICT_ID);
+            if (!list) {
+                list = [];
+                this.postalCodesBySubDistrictId.set(entry.SUB_DISTRICT_ID, list);
+            }
+            list.push(entry.POSTAL_CODE);
+        }
 
         this.provinceById = new Map(this.data.provinces.map(p => [p.PROVINCE_ID, p]));
         this.districtById = new Map(this.data.districts.map(d => [d.DISTRICT_ID, d]));
@@ -273,7 +284,10 @@ class ThailandMapApp {
 
         const districts = this.data.districts.filter(d => d.PROVINCE_ID === province.PROVINCE_ID);
         const subDistricts = this.subDistrictsFor(province.PROVINCE_ID);
-        const postalCodes = [...new Set(subDistricts.map(sd => sd.POSTAL_CODE).filter(Boolean))]
+        const postalCodes = [...new Set(subDistricts.flatMap(sd => {
+            const mapped = this.postalCodesBySubDistrictId?.get(sd.SUB_DISTRICT_ID);
+            return mapped && mapped.length ? mapped : (sd.POSTAL_CODE ? [sd.POSTAL_CODE] : []);
+        }).filter(Boolean))]
             .sort((a, b) => a.localeCompare(b));
 
         document.getElementById('info-district-count').textContent = districts.length.toLocaleString();

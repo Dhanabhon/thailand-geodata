@@ -41,6 +41,7 @@ Thailand Geodata ช่วยให้นักพัฒนา นักวิ�
 [GitHub Pages Demo](https://dhanabhon.github.io/thailand-geodata/examples/postal-lookup/)
 
 - เลือกจังหวัด อำเภอ และตำบล เพื่อค้นหารหัสไปรษณีย์
+- รองรับตำบล/แขวงที่มีหลายรหัสไปรษณีย์ พร้อมรายละเอียดพื้นที่/หมู่บ้าน/ซอย (เช่น แขวงคลองกุ่ม `10240` / `10230`)
 - คัดลอกรหัสไปรษณีย์ไปยัง clipboard ด้วยปุ่มเดียว
 - รองรับอุปกรณ์มือถือ
 - ใช้งานผ่าน GitHub Pages โดยไม่ต้องติดตั้งอะไร
@@ -54,10 +55,11 @@ Thailand Geodata ช่วยให้นักพัฒนา นักวิ�
 - **PHP** - สำหรับเว็บไซต์และ CSV export
 - **C#** - .NET 6 พร้อม async/await
 
-## จำนวนจังหวัด อำเภอ และตำบลทั้งหมด
+## จำนวนจังหวัด อำเภอ ตำบล และรหัสไปรษณีย์ทั้งหมด
 - 77 จังหวัด
 - 928 อำเภอ
 - 7,436 ตำบล
+- 7,525 รายการรหัสไปรษณีย์ใน `sub_district_postal_codes` (รองรับ 86 ตำบล/แขวงที่มีมากกว่า 1 รหัสไปรษณีย์ตามประกาศไปรษณีย์ไทย)
 
 ## โครงสร้างไฟล์และฟิลด์ข้อมูล
 ชุดข้อมูลใน Thailand Geodata ประกอบด้วยไฟล์ข้อมูลในหลายรูปแบบ ได้แก่ CSV, JSON และ SQL ซึ่งแต่ละไฟล์มีโครงสร้างที่ประกอบด้วยฟิลด์ต่าง ๆ ดังนี้:
@@ -89,19 +91,28 @@ Thailand Geodata ช่วยให้นักพัฒนา นักวิ�
 - ไฟล์นี้ประกอบด้วยคำสั่ง SQL สำหรับการสร้างและใส่ข้อมูลลงในฐานข้อมูล:
   
   - โครงสร้างตาราง:
-    - `Provinces`: สำหรับเก็บข้อมูลจังหวัด
-    - `Districts`: สำหรับเก็บข้อมูลอำเภอ/เขต
-    - `Sub_Districts`: สำหรับเก็บข้อมูลตำบล/แขวง พร้อมด้วยรหัสไปรษณีย์
+    - `provinces`: สำหรับเก็บข้อมูลจังหวัด
+    - `districts`: สำหรับเก็บข้อมูลอำเภอ/เขต
+    - `sub_districts`: สำหรับเก็บข้อมูลตำบล/แขวง พร้อมรหัสไปรษณีย์หลัก (`POSTAL_CODE`)
+    - `sub_district_postal_codes`: สำหรับเก็บความสัมพันธ์แบบ 1:N ระหว่างตำบล/แขวงกับรหัสไปรษณีย์ทั้งหมด (รองรับตำบล/แขวงที่มีมากกว่า 1 รหัสไปรษณีย์ พร้อมคำอธิบายขอบเขตพื้นที่ `DETAIL_THAI` / `DETAIL_ENGLISH` และสถานะ `IS_PRIMARY`)
 
   - ฟิลด์สำคัญ:
     - `PROVINCE_ID`, `CODE`, `PROVINCE_THAI`, `PROVINCE_ENGLISH`, `UPDATED_AT`, `CREATED_AT`
-    - `DISTRICT_ID`, `PROVINCE_ID`, `CODE`, `DISTRICT_CODE`, `DISTRICT_THAI`, `PROVINCE_ENGLISH`, `UPDATED_AT`, `CREATED_AT`
+    - `DISTRICT_ID`, `PROVINCE_ID`, `CODE`, `DISTRICT_CODE`, `DISTRICT_THAI`, `DISTRICT_ENGLISH`, `UPDATED_AT`, `CREATED_AT`
     - `SUB_DISTRICT_ID`, `DISTRICT_ID`, `CODE`, `SUB_DISTRICT_CODE`, `SUB_DISTRICT_THAI`, `SUB_DISTRICT_ENGLISH`, `LATITUDE`, `LONGITUDE`, `POSTAL_CODE`, `UPDATED_AT`, `CREATED_AT`
+    - `POSTAL_CODE_ID`, `SUB_DISTRICT_ID`, `SUB_DISTRICT_CODE`, `POSTAL_CODE`, `IS_PRIMARY`, `DETAIL_THAI`, `DETAIL_ENGLISH`, `UPDATED_AT`, `CREATED_AT`
    
 ข้อมูลเหล่านี้จะช่วยให้ผู้ใช้สามารถทำความเข้าใจโครงสร้างและรายละเอียดของข้อมูลในแต่ละฟอร์แมตได้อย่างง่ายดาย รวมถึงเลือกใช้งานรูปแบบที่เหมาะสมกับความต้องการของโปรเจกต์แต่ละประเภท
 
 ## ER Diagram
 ![ER Diagram](/er-diagram/er-diagram.png)
+
+## แหล่งที่มาของข้อมูลรหัสไปรษณีย์ (Data Sources)
+
+ข้อมูลรหัสไปรษณีย์และข้อยกเว้นสำหรับตำบล/แขวงที่มีหลายรหัสไปรษณีย์ (`sub_district_postal_codes`) อ้างอิงจาก:
+
+- **บริษัท ไปรษณีย์ไทย จำกัด (Thailand Post)** — *รหัสไปรษณีย์ทั่วประเทศ จำแนกตามท้องที่* (ฝ่ายจัดระบบบริการ สถานะเดือนพฤษภาคม 2561): [PDF ทางการจากไปรษณีย์ไทย](https://file.thailandpost.com/upload/content/_5e856abf6c77a.pdf)
+- **รายการตรวจสอบข้อยกเว้นตำบล/แขวงที่มีหลายรหัสไปรษณีย์**: อ้างอิงและตรวจสอบเทียบกับ [thailand-geography-data/thailand-geography-json](https://github.com/thailand-geography-data/thailand-geography-json) (`src/multi-postal-codes.json`)
 
 ## แนวทางการร่วมพัฒนา (Contribution Guidelines)
 

@@ -11,6 +11,7 @@ class ThailandGeodataApp {
         this.filteredProvinces = [];
         this.districtById = new Map();
         this.provinceById = new Map();
+        this.postalCodesBySubDistrictId = new Map();
         this.postalSearchTimer = null;
         this.postalResultLimit = 50;
 
@@ -40,21 +41,33 @@ class ThailandGeodataApp {
             ? '../../'
             : 'https://raw.githubusercontent.com/dhanabhon/thailand-geodata/main/';
 
-        const [provincesResponse, districtsResponse, subDistrictsResponse] = await Promise.all([
+        const [provincesResponse, districtsResponse, subDistrictsResponse, postalCodesResponse] = await Promise.all([
             fetch(`${baseUrl}json/provinces.json`),
             fetch(`${baseUrl}json/districts.json`),
-            fetch(`${baseUrl}json/sub_districts.json`)
+            fetch(`${baseUrl}json/sub_districts.json`),
+            fetch(`${baseUrl}json/sub_district_postal_codes.json`).catch(() => null)
         ]);
 
-        const [provincesData, districtsData, subDistrictsData] = await Promise.all([
+        const [provincesData, districtsData, subDistrictsData, postalCodesData] = await Promise.all([
             provincesResponse.json(),
             districtsResponse.json(),
-            subDistrictsResponse.json()
+            subDistrictsResponse.json(),
+            postalCodesResponse && postalCodesResponse.ok ? postalCodesResponse.json() : Promise.resolve({ sub_district_postal_codes: [] })
         ]);
 
         this.data.provinces = provincesData.provinces || [];
         this.data.districts = districtsData.districts || [];
         this.data.subDistricts = subDistrictsData.sub_districts || [];
+
+        this.postalCodesBySubDistrictId = new Map();
+        for (const entry of (postalCodesData.sub_district_postal_codes || [])) {
+            let list = this.postalCodesBySubDistrictId.get(entry.SUB_DISTRICT_ID);
+            if (!list) {
+                list = [];
+                this.postalCodesBySubDistrictId.set(entry.SUB_DISTRICT_ID, list);
+            }
+            list.push(entry);
+        }
 
         this.filteredProvinces = [...this.data.provinces];
 
@@ -189,13 +202,34 @@ class ThailandGeodataApp {
         });
     }
 
+    getPostalEntries(subDistrict) {
+        const entries = this.postalCodesBySubDistrictId.get(subDistrict.SUB_DISTRICT_ID);
+        if (entries && entries.length) return entries;
+        return subDistrict.POSTAL_CODE
+            ? [{ POSTAL_CODE: subDistrict.POSTAL_CODE, IS_PRIMARY: true, DETAIL_THAI: null, DETAIL_ENGLISH: null }]
+            : [];
+    }
+
+    formatPostalDisplay(subDistrict) {
+        const entries = this.getPostalEntries(subDistrict);
+        if (!entries.length) return { text: '—', tooltip: '' };
+        const text = entries.map(e => e.POSTAL_CODE).join(' / ');
+        const tooltip = entries.length > 1
+            ? entries.map(e => {
+                const detail = this.currentLanguage === 'thai' ? (e.DETAIL_THAI || e.DETAIL_ENGLISH) : (e.DETAIL_ENGLISH || e.DETAIL_THAI);
+                return detail ? `${e.POSTAL_CODE}: ${detail}` : e.POSTAL_CODE;
+            }).join('\n')
+            : '';
+        return { text, tooltip };
+    }
+
     findSubDistricts(query) {
         const isPostal = /^\d+$/.test(query);
         const lower = query.toLowerCase();
 
         if (isPostal) {
             return this.data.subDistricts.filter(sd =>
-                (sd.POSTAL_CODE || '').startsWith(query)
+                this.getPostalEntries(sd).some(e => (e.POSTAL_CODE || '').startsWith(query))
             );
         }
 
@@ -224,7 +258,8 @@ class ThailandGeodataApp {
             ? (this.currentLanguage === 'thai' ? province.PROVINCE_THAI : province.PROVINCE_ENGLISH)
             : '—';
 
-        const postalCode = subDistrict.POSTAL_CODE || '—';
+        const { text: postalCode, tooltip } = this.formatPostalDisplay(subDistrict);
+        const titleAttr = tooltip ? ` title="${this.escapeHtml(tooltip)}"` : '';
 
         return `
             <li class="postal-result-item" data-sub-district-id="${subDistrict.SUB_DISTRICT_ID}" tabindex="0">
@@ -237,7 +272,7 @@ class ThailandGeodataApp {
                         <i class="fas fa-city"></i> ${this.escapeHtml(provinceName)}
                     </div>
                 </div>
-                <div class="postal-code-badge">
+                <div class="postal-code-badge"${titleAttr}>
                     <span class="postal-code-label">Postal</span>
                     <span class="postal-code-value">${this.escapeHtml(postalCode)}</span>
                 </div>
@@ -512,7 +547,8 @@ class ThailandGeodataApp {
         subDistrictsList.innerHTML = countHtml + subDistricts.map(subDistrict => {
             const name = this.currentLanguage === 'thai' ? subDistrict.SUB_DISTRICT_THAI : subDistrict.SUB_DISTRICT_ENGLISH;
             const altName = this.currentLanguage === 'thai' ? subDistrict.SUB_DISTRICT_ENGLISH : subDistrict.SUB_DISTRICT_THAI;
-            const postalCode = subDistrict.POSTAL_CODE || '—';
+            const { text: postalCode, tooltip } = this.formatPostalDisplay(subDistrict);
+            const titleAttr = tooltip ? ` title="${this.escapeHtml(tooltip)}"` : '';
 
             return `
                 <div class="sub-district-item" data-sub-district-id="${subDistrict.SUB_DISTRICT_ID}">
@@ -522,7 +558,7 @@ class ThailandGeodataApp {
                             <div class="sub-district-alt-name">${this.escapeHtml(altName)}</div>
                             <div class="sub-district-code">Code: ${this.escapeHtml(subDistrict.CODE)}</div>
                         </div>
-                        <div class="sub-district-postal">
+                        <div class="sub-district-postal"${titleAttr}>
                             <span class="sub-district-postal-label">Postal</span>
                             <span class="sub-district-postal-value">${this.escapeHtml(postalCode)}</span>
                         </div>
